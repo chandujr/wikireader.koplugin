@@ -369,6 +369,27 @@ function WikiReader:init()
     -- conditional so the row shows even with a saved dict_button_config;
     -- non-conditional buttons stay hidden until enabled in "Customize buttons".
     if self.ui and self.ui.dictionary then
+        local DictQuickLookup = require("ui/widget/dictquicklookup")
+        if not DictQuickLookup.wikireader_layout_patched then
+            DictQuickLookup.wikireader_layout_patched = true
+            local original_buildButtonLayout = DictQuickLookup.buildButtonLayout
+            DictQuickLookup.buildButtonLayout = function(dict_popup)
+                local dictionary = dict_popup.ui and dict_popup.ui.dictionary
+                if dict_popup.is_wiki and dictionary and dictionary.default_layout then
+                    -- Wiki popups append transient rows to the shared
+                    -- default_layout, so every lookup would keep the previous
+                    -- lookup's conditional rows. Build against a copy instead.
+                    local shared_layout = dictionary.default_layout
+                    dictionary.default_layout = util.tableDeepCopy(shared_layout)
+                    local ok, layout = pcall(original_buildButtonLayout, dict_popup)
+                    dictionary.default_layout = shared_layout
+                    if not ok then error(layout, 0) end
+                    return layout
+                end
+                return original_buildButtonLayout(dict_popup)
+            end
+        end
+
         self.ui.dictionary:addToDictButtons({
             id = "wikireader",
             text = _("WikiReader"),
